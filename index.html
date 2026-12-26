@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Writer's Text Encoder</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #f87171;
+      --success: #4ade80;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px 12px 48px;
+    }
+
+    .container { max-width: 880px; margin: 0 auto; }
+    header { margin-bottom: 16px; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar, .options-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .toolbar-label { font-weight: 600; font-size: 0.95rem; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:hover { border-color: var(--accent); background: #162238; }
+    button.primary { background: var(--accent); color: #082f49; border-color: var(--accent); font-weight: 600; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      resize: vertical;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .option-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .option-card.active { border-color: var(--accent); }
+
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 0.93rem;
+      font-weight: 500;
+    }
+
+    .option-label input[type="checkbox"] {
+      margin-top: 2px;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .option-desc {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .sub-config {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: none;
+    }
+
+    .option-card.active .sub-config { display: block; }
+
+    .sub-config select,
+    .sub-config input[type="text"] {
+      width: 100%;
+      margin-top: 4px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 16px;
+    }
+
+    .zw-variants {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 8px;
+      margin-top: 6px;
+    }
+
+    .zw-variants label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .zw-variants input[type="checkbox"] { width: 16px; height: 16px; }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status { color: var(--success); font-weight: 500; min-height: 1.2em; }
+    .status.error { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Writer's Text Encoder</h1>
+      <p class="subtitle">Combine multiple encoding layers to protect or stylize your writing.</p>
+    </header>
+
+    <section class="panel">
+      <div class="toolbar">
+        <span class="toolbar-label">Input Text</span>
+        <div class="btn-group">
+          <button type="button" id="pasteBtn">Paste</button>
+          <button type="button" id="copyInputBtn">Copy</button>
+          <button type="button" id="clearBtn" class="danger">Clear</button>
+        </div>
+      </div>
+      <textarea id="inputText" placeholder="Type or paste your writing here..."></textarea>
+      <div class="meta-row">
+        <span id="inputStats">0 chars · 0 words</span>
+        <span id="statusMsg" class="status"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="options-header">
+        <span class="toolbar-label">Encoding Options (Select Multiple)</span>
+        <div class="btn-group">
+          <button type="button" id="rerollBtn">Re-roll Random</button>
+          <button type="button" id="uncheckAllBtn">Reset Options</button>
+        </div>
+      </div>
+
+      <div class="options-grid">
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optReverseText" />
+            <span>Reverse the text<span class="option-desc">Reverses the entire string end-to-end.</span></span>
+          </label>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optReverseWordEnd" />
+            <span>Reverse final strings of each word<span class="option-desc">Reverses the ending characters of each word.</span></span>
+          </label>
+          <div class="sub-config">
+            <label for="reverseWordMode">Mode:</label>
+            <select id="reverseWordMode">
+              <option value="half">Last half of each word (hello → heoll)</option>
+              <option value="full">Entire word (hello → olleh)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optDeform" />
+            <span>Linguistic deformation<span class="option-desc">Deforms words while keeping them readable.</span></span>
+          </label>
+          <div class="sub-config">
+            <label for="deformMode">Style:</label>
+            <select id="deformMode">
+              <option value="scramble">Inner-letter scramble (Typoglycemia)</option>
+              <option value="diacritics">Combining diacritics (subtle accents)</option>
+              <option value="vowels">Drop inner vowels</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optRot13" />
+            <span>Convert to ROT13<span class="option-desc">Shifts A–Z letters by 13 places.</span></span>
+          </label>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optLeet" />
+            <span>Leetspeak the text<span class="option-desc">Replaces letters with 1337 numbers (e→3, a→4).</span></span>
+          </label>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optHomoglyphs" />
+            <span>Homoglyphs (Cyrillic/Greek)<span class="option-desc">Swaps Latin letters with visual lookalikes.</span></span>
+          </label>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optZeroWidth" />
+            <span>Zero-width Unicode after each letter<span class="option-desc">Injects invisible characters between letters.</span></span>
+          </label>
+          <div class="sub-config">
+            <span>Select variants (randomly picked if multiple):</span>
+            <div class="zw-variants">
+              <label><input type="checkbox" class="zw-var" value="&#x200B;" checked /> U+200B (ZWSP)</label>
+              <label><input type="checkbox" class="zw-var" value="&#x200C;" /> U+200C (ZWNJ)</label>
+              <label><input type="checkbox" class="zw-var" value="&#x200D;" /> U+200D (ZWJ)</label>
+              <label><input type="checkbox" class="zw-var" value="&#xFEFF;" /> U+FEFF (BOM)</label>
+              <label><input type="checkbox" class="zw-var" value="&#x2060;" /> U+2060 (WJ)</label>
+              <label><input type="checkbox" class="zw-var" value="&#x2063;" /> U+2063 (InvSep)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optSymbols" />
+            <span>Random symbols after each letter<span class="option-desc">Inserts a random symbol after every letter.</span></span>
+          </label>
+          <div class="sub-config">
+            <label for="symbolPool">Symbol pool:</label>
+            <input type="text" id="symbolPool" value="·•*~^_°†‡§" />
+          </div>
+        </div>
+
+        <div class="option-card">
+          <label class="option-label">
+            <input type="checkbox" id="optBase64" />
+            <span>Convert to Base64<span class="option-desc">UTF-8 safe Base64 encoding (applied last).</span></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <span class="toolbar-label">Encoded Output</span>
+        <div class="btn-group">
+          <button type="button" id="applyToInputBtn">Move to Input</button>
+          <button type="button" id="copyOutputBtn" class="primary">Copy Output</button>
+        </div>
+      </div>
+      <textarea id="outputText" readonly placeholder="Your encoded text will appear here..."></textarea>
+      <div class="meta-row">
+        <span id="outputStats">0 chars</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById('inputText');
+    const outputEl = document.getElementById('outputText');
+    const statusEl = document.getElementById('statusMsg');
+    const inputStatsEl = document.getElementById('inputStats');
+    const outputStatsEl = document.getElementById('outputStats');
+
+    const checkboxes = {
+      reverseText: document.getElementById('optReverseText'),
+      reverseWordEnd: document.getElementById('optReverseWordEnd'),
+      deform: document.getElementById('optDeform'),
+      rot13: document.getElementById('optRot13'),
+      leet: document.getElementById('optLeet'),
+      homoglyphs: document.getElementById('optHomoglyphs'),
+      zeroWidth: document.getElementById('optZeroWidth'),
+      symbols: document.getElementById('optSymbols'),
+      base64: document.getElementById('optBase64'),
+    };
+
+    const reverseWordModeEl = document.getElementById('reverseWordMode');
+    const deformModeEl = document.getElementById('deformMode');
+    const symbolPoolEl = document.getElementById('symbolPool');
+
+    function showStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle('error', isError);
+      clearTimeout(showStatus._timer);
+      showStatus._timer = setTimeout(() => { statusEl.textContent = ''; }, 2800);
+    }
+
+    function applyDeform(text, mode) {
+      if (mode === 'scramble') {
+        return text.replace(/\p{L}{4,}/gu, (word) => {
+          const chars = Array.from(word);
+          const first = chars[0];
+          const last = chars[chars.length - 1];
+          const middle = chars.slice(1, -1);
+          for (let i = middle.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [middle[i], middle[j]] = [middle[j], middle[i]];
+          }
+          return first + middle.join('') + last;
+        });
+      }
+      if (mode === 'diacritics') {
+        const marks = ['\u0300', '\u0301', '\u0302', '\u0303', '\u0304', '\u0307', '\u0308', '\u0323'];
+        return text.replace(/\p{L}/gu, (ch) => ch + marks[Math.floor(Math.random() * marks.length)]);
+      }
+      if (mode === 'vowels') {
+        return text.replace(/\p{L}{3,}/gu, (word) => {
+          const chars = Array.from(word);
+          return chars.map((ch, idx) => (idx === 0 || idx === chars.length - 1 || !/[aeiouAEIOU]/.test(ch) ? ch : '')).join('');
+        });
+      }
+      return text;
+    }
+
+    function applyRot13(text) {
+      return text.replace(/[A-Za-z]/g, (c) => {
+        const base = c <= 'Z' ? 65 : 97;
+        return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+      });
+    }
+
+    function applyLeet(text) {
+      const map = { a: '4', A: '4', e: '3', E: '3', i: '1', I: '1', o: '0', O: '0', s: '5', S: '5', t: '7', T: '7', b: '8', B: '8', g: '9', G: '9', z: '2', Z: '2' };
+      return Array.from(text).map((ch) => map[ch] ?? ch).join('');
+    }
+
+    function applyHomoglyphs(text) {
+      const map = { A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', I: 'І', J: 'Ј', K: 'К', M: 'М', N: 'Ν', O: 'О', P: 'Р', S: 'Ѕ', T: 'Т', X: 'Х', Y: 'Ү', Z: 'Ζ', a: 'а', c: 'с', e: 'е', i: 'і', j: 'ј', o: 'о', p: 'р', s: 'ѕ', x: 'х', y: 'у' };
+      return Array.from(text).map((ch) => map[ch] ?? ch).join('');
+    }
+
+    function applyReverseWordEnd(text, mode) {
+      return text.replace(/\p{L}+/gu, (word) => {
+        const chars = Array.from(word);
+        if (chars.length <= 1) return word;
+        if (mode === 'full') return chars.reverse().join('');
+        const splitAt = Math.ceil(chars.length / 2);
+        return chars.slice(0, splitAt).join('') + chars.slice(splitAt).reverse().join('');
+      });
+    }
+
+    function applyReverseText(text) { return Array.from(text).reverse().join(''); }
+
+    function applyZeroWidth(text) {
+      const selected = Array.from(document.querySelectorAll('.zw-var:checked')).map((el) => el.value);
+      const pool = selected.length > 0 ? selected : ['\u200B'];
+      return text.replace(/\p{L}/gu, (ch) => ch + pool[Math.floor(Math.random() * pool.length)]);
+    }
+
+    function applyRandomSymbols(text) {
+      const pool = Array.from(symbolPoolEl.value.replace(/\s+/g, ''));
+      if (pool.length === 0) return text;
+      return text.replace(/\p{L}/gu, (ch) => ch + pool[Math.floor(Math.random() * pool.length)]);
+    }
+
+    function toBase64Utf8(text) {
+      const bytes = new TextEncoder().encode(text);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    function updateCardsUI() {
+      document.querySelectorAll('.option-card').forEach((card) => {
+        card.classList.toggle('active', card.querySelector('input[type="checkbox"]').checked);
+      });
+    }
+
+    function encodeText() {
+      updateCardsUI();
+      const raw = inputEl.value;
+      const wordCount = raw.trim() ? raw.trim().split(/\s+/).length : 0;
+      inputStatsEl.textContent = `${Array.from(raw).length} chars · ${wordCount} words`;
+
+      let result = raw;
+      if (result.length > 0) {
+        if (checkboxes.deform.checked) result = applyDeform(result, deformModeEl.value);
+        if (checkboxes.rot13.checked) result = applyRot13(result);
+        if (checkboxes.leet.checked) result = applyLeet(result);
+        if (checkboxes.homoglyphs.checked) result = applyHomoglyphs(result);
+        if (checkboxes.reverseWordEnd.checked) result = applyReverseWordEnd(result, reverseWordModeEl.value);
+        if (checkboxes.reverseText.checked) result = applyReverseText(result);
+        if (checkboxes.zeroWidth.checked) result = applyZeroWidth(result);
+        if (checkboxes.symbols.checked) result = applyRandomSymbols(result);
+        if (checkboxes.base64.checked) result = toBase64Utf8(result);
+      }
+
+      outputEl.value = result;
+      outputStatsEl.textContent = `${result.length} UTF-16 units · ${Array.from(result).length} code points`;
+    }
+
+    inputEl.addEventListener('input', encodeText);
+    Object.values(checkboxes).forEach((cb) => cb.addEventListener('change', encodeText));
+    reverseWordModeEl.addEventListener('change', encodeText);
+    deformModeEl.addEventListener('change', encodeText);
+    symbolPoolEl.addEventListener('input', encodeText);
+    document.querySelectorAll('.zw-var').forEach((el) => el.addEventListener('change', encodeText));
+
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try {
+        inputEl.value = await navigator.clipboard.readText();
+        encodeText();
+        showStatus('Pasted from clipboard.');
+      } catch {
+        showStatus('Tap the box and paste manually.', true);
+      }
+    });
+
+    document.getElementById('copyInputBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(inputEl.value);
+        showStatus('Input copied!');
+      } catch {
+        inputEl.select();
+        document.execCommand('copy');
+        showStatus('Input copied!');
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      inputEl.value = '';
+      encodeText();
+      inputEl.focus();
+      showStatus('Cleared.');
+    });
+
+    document.getElementById('copyOutputBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(outputEl.value);
+        showStatus('Encoded output copied!');
+      } catch {
+        outputEl.select();
+        document.execCommand('copy');
+        showStatus('Encoded output copied!');
+      }
+    });
+
+    document.getElementById('applyToInputBtn').addEventListener('click', () => {
+      inputEl.value = outputEl.value;
+      encodeText();
+      showStatus('Moved output to input.');
+    });
+
+    document.getElementById('rerollBtn').addEventListener('click', () => {
+      encodeText();
+      showStatus('Re-rolled random layers.');
+    });
+
+    document.getElementById('uncheckAllBtn').addEventListener('click', () => {
+      Object.values(checkboxes).forEach((cb) => (cb.checked = false));
+      encodeText();
+      showStatus('Options reset.');
+    });
+
+    encodeText();
+  </script>
+</body>
+</html>
