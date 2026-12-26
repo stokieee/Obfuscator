@@ -81,7 +81,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Javanese", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans CJK SC", sans-serif;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Javanese", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans CJK SC", "Noto Sans CJK TC", sans-serif;
       font-size: 16px;
       line-height: 1.55;
     }
@@ -189,7 +189,7 @@
   <div class="container">
     <header>
       <h1>Writer's Text Encoder</h1>
-      <p class="subtitle">Multi-script safe · Auto-saves your text and settings locally.</p>
+      <p class="subtitle">Multi-script encoding (English, Chinese 简/繁, Korean, Japanese, Javanese) · Auto-saves locally.</p>
     </header>
 
     <section class="panel">
@@ -228,7 +228,7 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optReverseWordEnd" />
-            <span>Reverse final strings of each word<span class="option-desc">Reverses the ending characters per word.</span></span>
+            <span>Reverse final strings of each word<span class="option-desc">Reverses ending characters per word.</span></span>
           </label>
           <div class="sub-config">
             <label for="reverseWordMode">Mode:</label>
@@ -242,7 +242,7 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optDeform" />
-            <span>Linguistic deformation<span class="option-desc">Deforms words (best for 4+ char words).</span></span>
+            <span>Linguistic deformation<span class="option-desc">Deforms words while keeping readability.</span></span>
           </label>
           <div class="sub-config">
             <label for="deformMode">Style:</label>
@@ -257,21 +257,21 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optRot13" />
-            <span>Convert to ROT13<span class="option-desc">Shifts English A–Z letters by 13 places.</span></span>
+            <span>ROT-Shift (Multi-Script)<span class="option-desc">Reversible ROT13 for Latin + symmetric shift for Chinese/Kanji, Korean &amp; Kana.</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optLeet" />
-            <span>Leetspeak the text<span class="option-desc">English A–Z → 1337 numbers (e→3, a→4).</span></span>
+            <span>Leetspeak / 拆字 / 자모분리<span class="option-desc">EN 1337 + CN character-split (好→女子) + KR Jamo split + JP Gyaru-moji.</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optHomoglyphs" />
-            <span>Homoglyphs (Cyrillic/Greek)<span class="option-desc">English A–Z → visual lookalikes.</span></span>
+            <span>Homoglyphs (Lookalikes)<span class="option-desc">Cyrillic/Greek (EN) + Kangxi Radicals (CN 简/繁 &amp; JP) + NFD Jamo (KR).</span></span>
           </label>
         </div>
 
@@ -329,7 +329,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'writers_text_encoder_state_v1';
+    const STORAGE_KEY = 'writers_text_encoder_state_v2';
 
     const inputEl = document.getElementById('inputText');
     const outputEl = document.getElementById('outputText');
@@ -353,31 +353,19 @@
     const deformModeEl = document.getElementById('deformMode');
     const symbolPoolEl = document.getElementById('symbolPool');
 
-    // --- Auto-Save & Restore (survives mobile tab reloads) ---
+    // --- Auto-Save & Restore ---
     function saveState() {
       try {
         const state = {
           input: inputEl.value,
-          checks: {
-            reverseText: checkboxes.reverseText.checked,
-            reverseWordEnd: checkboxes.reverseWordEnd.checked,
-            deform: checkboxes.deform.checked,
-            rot13: checkboxes.rot13.checked,
-            leet: checkboxes.leet.checked,
-            homoglyphs: checkboxes.homoglyphs.checked,
-            zeroWidth: checkboxes.zeroWidth.checked,
-            symbols: checkboxes.symbols.checked,
-            base64: checkboxes.base64.checked,
-          },
+          checks: Object.fromEntries(Object.entries(checkboxes).map(([k, cb]) => [k, cb.checked])),
           reverseWordMode: reverseWordModeEl.value,
           deformMode: deformModeEl.value,
           symbolPool: symbolPoolEl.value,
           zwVars: Array.from(document.querySelectorAll('.zw-var')).map((el) => el.checked),
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {
-        // Ignore storage errors in private/restricted browsing modes
-      }
+      } catch {}
     }
 
     function loadState() {
@@ -400,9 +388,7 @@
             if (zwEls[idx] && typeof checked === 'boolean') zwEls[idx].checked = checked;
           });
         }
-      } catch {
-        // Ignore corrupted storage
-      }
+      } catch {}
     }
 
     // --- Multi-script Grapheme & Word Segmentation ---
@@ -437,11 +423,7 @@
       if (wordSegmenter) {
         let out = '';
         for (const seg of wordSegmenter.segment(text)) {
-          if (seg.isWordLike && /\p{L}/u.test(seg.segment)) {
-            out += fn(seg.segment);
-          } else {
-            out += seg.segment;
-          }
+          out += (seg.isWordLike && /\p{L}/u.test(seg.segment)) ? fn(seg.segment) : seg.segment;
         }
         return out;
       }
@@ -487,12 +469,9 @@
       if (mode === 'diacritics') {
         const marks = ['\u0300', '\u0301', '\u0302', '\u0303', '\u0304', '\u0307', '\u0308', '\u0323'];
         return splitGraphemes(text)
-          .map((g) => {
-            if (/[A-Za-z\uAC00-\uD7AF\u4E00-\u9FFF\u3040-\u30FF]/.test(g)) {
-              return g + marks[Math.floor(Math.random() * marks.length)];
-            }
-            return g;
-          })
+          .map((g) => (/[A-Za-z\uAC00-\uD7AF\u4E00-\u9FFF\u3040-\u30FF]/.test(g)
+            ? g + marks[Math.floor(Math.random() * marks.length)]
+            : g))
           .join('');
       }
       if (mode === 'vowels') {
@@ -508,21 +487,150 @@
       return text;
     }
 
+    // Reversible ROT across Latin, CJK (Simplified/Traditional/Kanji), Korean Hangul, Japanese Kana
     function applyRot13(text) {
-      return text.replace(/[A-Za-z]/g, (c) => {
-        const base = c <= 'Z' ? 65 : 97;
-        return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
-      });
+      return Array.from(text).map((ch) => {
+        const code = ch.charCodeAt(0);
+        // English A-Z / a-z (26 chars, +13)
+        if (code >= 65 && code <= 90) return String.fromCharCode(((code - 65 + 13) % 26) + 65);
+        if (code >= 97 && code <= 122) return String.fromCharCode(((code - 97 + 13) % 26) + 97);
+        // Chinese / Kanji U+4E00..U+9FA5 (20902 chars, +10451)
+        if (code >= 0x4E00 && code <= 0x9FA5) return String.fromCharCode(((code - 0x4E00 + 10451) % 20902) + 0x4E00);
+        // Korean Hangul Syllables U+AC00..U+D7A3 (11172 chars, +5586)
+        if (code >= 0xAC00 && code <= 0xD7A3) return String.fromCharCode(((code - 0xAC00 + 5586) % 11172) + 0xAC00);
+        // Japanese Hiragana U+3041..U+3096 (86 chars, +43)
+        if (code >= 0x3041 && code <= 0x3096) return String.fromCharCode(((code - 0x3041 + 43) % 86) + 0x3041);
+        // Japanese Katakana U+30A1..U+30F6 (86 chars, +43)
+        if (code >= 0x30A1 && code <= 0x30F6) return String.fromCharCode(((code - 0x30A1 + 43) % 86) + 0x30A1);
+        return ch;
+      }).join('');
     }
+
+    // Multi-script Leetspeak: EN 1337 + CN 拆字/numbers + JP Gyaru-moji + KR Jamo split
+    const LEET_MAP = {
+      // English
+      a: '4', A: '4', e: '3', E: '3', i: '1', I: '1', o: '0', O: '0',
+      s: '5', S: '5', t: '7', T: '7', b: '8', B: '8', g: '9', G: '9', z: '2', Z: '2',
+      // Chinese Numbers & Symbols
+      '一': '1', '二': '2', '三': '3', '四': '4', '五': '5',
+      '六': '6', '七': '7', '八': '8', '九': '9', '零': '0', '十': '+',
+      // Chinese 拆字 (Simplified & Traditional)
+      '你': '亻尔', '他': '亻也', '她': '女也', '们': '亻门', '們': '亻門',
+      '好': '女子', '明': '日月', '休': '亻木', '看': '手目', '想': '相心',
+      '爱': '爫友', '愛': '爫心', '妈': '女马', '媽': '女馬', '爸': '父巴',
+      '说': '讠兑', '說': '言兑', '话': '讠舌', '話': '言舌', '语': '讠吾', '語': '言吾',
+      '谢': '讠射', '謝': '言射', '请': '讠青', '請': '言青', '问': '门口', '問': '門口',
+      '间': '门日', '間': '門日', '听': '口斤', '聽': '耳王', '吃': '口乞', '喝': '口曷',
+      '唱': '口昌', '笑': '竹夭', '哭': '吅犬', '泪': '氵目', '淚': '氵戾',
+      '江': '氵工', '河': '氵可', '海': '氵每', '洗': '氵先', '没': '氵殳', '沒': '氵殳',
+      '活': '氵舌', '清': '氵青', '法': '氵去', '做': '亻故', '作': '亻乍',
+      '住': '亻主', '位': '亻立', '信': '亻言', '什': '亻十',
+      '林': '木木', '森': '木木木', '从': '人人', '鲜': '鱼羊', '鮮': '魚羊',
+      '男': '田力', '累': '田系', '思': '田心', '忘': '亡心', '忙': '忄亡',
+      '快': '忄夬', '慢': '忄曼', '怕': '忄白', '情': '忄青', '性': '忄生',
+      '记': '讠己', '記': '言己', '认': '讠人', '認': '言人', '让': '讠上', '讓': '言襄',
+      '神': '礻申', '福': '礻畐', '打': '扌丁', '找': '扌戈', '把': '扌巴',
+      '拉': '扌立', '拿': '合手', '给': '纟合', '給': '糹合', '红': '纟工', '紅': '糹工',
+      '绿': '纟录', '綠': '糹錄', '蓝': '艹监', '藍': '艹監', '花': '艹化', '草': '艹早',
+      '茶': '艹人木', '药': '艹约', '藥': '艹樂', '家': '宀豕', '安': '宀女', '字': '宀子',
+      '客': '宀各', '宝': '宀玉', '寶': '宀王貝', '时': '日寸', '時': '日寺',
+      '早': '日十', '晚': '日免', '晴': '日青', '星': '日生', '秋': '禾火',
+      '和': '禾口', '种': '禾中', '種': '禾重', '站': '立占', '音': '立日',
+      '意': '音心', '心': '♡', '国': '囗玉', '國': '囗或', '回': '囗口',
+      '因': '囗大', '困': '囗木', '园': '囗元', '園': '囗袁',
+      '铁': '钅失', '鐵': '金載', '钱': '钅戋', '錢': '金戔', '银': '钅艮', '銀': '金良',
+      // Japanese Gyaru-moji (Kana)
+      'あ': 'ぁ', 'い': 'ﾚヽ', 'う': 'ぅ', 'え': 'ぇ', 'お': 'ぉ',
+      'か': 'ｶゝ', 'き': '‡', 'く': '＜', 'け': 'ﾚﾅ', 'こ': '〓',
+      'さ': '±', 'し': '∪', 'す': '￡', 'せ': '世', 'そ': 'ξ',
+      'た': 'ﾅﾆ', 'ち': '干', 'つ': '⊃', 'て': '〒', 'と': '├',
+      'な': 'ﾅょ', 'に': 'ﾚﾆ', 'の': '＠', 'は': 'ﾚよ', 'ひ': 'ﾋ',
+      'へ': 'ﾍ', 'ほ': 'ﾚま', 'ま': 'ма', 'も': 'ﾓ', 'や': 'ゃ',
+      'ゆ': 'ゅ', 'よ': 'ょ', 'ら': 'ζ', 'り': 'ﾚ｣', 'る': 'ゐ',
+      'ろ': 'з', 'わ': 'ゎ', 'ん': 'ω',
+      'ア': 'ｱ', 'イ': 'ｲ', 'ウ': 'ｳ', 'エ': '工', 'オ': 'ｵ',
+      'カ': 'ｶ', 'キ': 'ｷ', 'ク': 'ｸ', 'ケ': 'ｹ', 'コ': 'ｺ'
+    };
+
+    const HANGUL_CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+    const HANGUL_JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+    const HANGUL_JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
 
     function applyLeet(text) {
-      const map = { a: '4', A: '4', e: '3', E: '3', i: '1', I: '1', o: '0', O: '0', s: '5', S: '5', t: '7', T: '7', b: '8', B: '8', g: '9', G: '9', z: '2', Z: '2' };
-      return text.replace(/[A-Za-z]/g, (ch) => map[ch] ?? ch);
+      return Array.from(text).map((ch) => {
+        if (LEET_MAP[ch]) return LEET_MAP[ch];
+        const code = ch.charCodeAt(0);
+        // Korean Hangul Jamo separation (자모 분리)
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const s = code - 0xAC00;
+          const cho = HANGUL_CHO[Math.floor(s / 588)];
+          const jung = HANGUL_JUNG[Math.floor((s % 588) / 28)];
+          const jong = HANGUL_JONG[s % 28];
+          return cho + jung + jong;
+        }
+        return ch;
+      }).join('');
     }
 
+    // Multi-script Homoglyphs: Latin->Cyrillic/Greek + CN/JP->Kangxi Radicals + Halfwidth Kana + Hangul NFD
+    const HOMOGLYPH_MAP = {
+      // English -> Cyrillic/Greek
+      A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', I: 'І', J: 'Ј',
+      K: 'К', M: 'М', N: 'Ν', O: 'О', P: 'Р', S: 'Ѕ', T: 'Т',
+      X: 'Х', Y: 'Ү', Z: 'Ζ',
+      a: 'а', c: 'с', e: 'е', i: 'і', j: 'ј', o: 'о', p: 'р',
+      s: 'ѕ', x: 'х', y: 'у',
+      // Chinese (Simplified & Traditional) & Kanji -> Kangxi / CJK Radicals
+      '一': '⼀', '人': '⼈', '入': '⼊', '八': '⼋', '刀': '⼑', '力': '⼒',
+      '十': '⼗', '卜': '⼘', '口': '⼝', '土': '⼟', '士': '⼠', '夕': '⼣',
+      '大': '⼤', '女': '⼥', '子': '⼦', '寸': '⼨', '小': '⼩', '山': '⼭',
+      '工': '⼯', '己': '⼰', '巾': '⼱', '干': '⼲', '广': '⼴', '弓': '⼸',
+      '心': '⼼', '戈': '⼽', '戶': '⼾', '手': '⼿', '支': '⽀', '文': '⽂',
+      '斗': '⽃', '斤': '⽄', '方': '⽅', '日': '⽇', '曰': '⽈', '月': '⽉',
+      '木': '⽊', '欠': '⽋', '止': '⽌', '比': '⽐', '毛': '⽑', '氏': '⽒',
+      '气': '⽓', '水': '⽔', '火': '⽕', '父': '⽗', '牛': '⽜', '犬': '⽝',
+      '玉': '⽟', '瓜': '⽠', '瓦': '⽡', '甘': '⽢', '生': '⽣', '用': '⽤',
+      '田': '⽥', '白': '⽩', '皮': '⽪', '目': '⽬', '矛': '⽭', '矢': '⽮',
+      '石': '⽯', '示': '⽰', '禾': '⽲', '穴': '⽳', '立': '⽴', '竹': '⽵',
+      '米': '⽶', '羊': '⽺', '羽': '⽻', '老': '⽼', '而': '⽽', '耳': '⽿',
+      '肉': '⾁', '臣': '⾂', '自': '⾃', '至': '⾄', '舌': '⾆', '舟': '⾈',
+      '色': '⾊', '虫': '⾍', '血': '⾎', '行': '⾏', '衣': '⾐', '見': '⾒',
+      '角': '⾓', '言': '⾔', '谷': '⾕', '豆': '⾖', '貝': '⾙', '赤': '⾚',
+      '走': '⾛', '足': '⾜', '身': '⾝', '車': '⾞', '辛': '⾟', '辰': '⾠',
+      '酉': '⾣', '里': '⾥', '金': '⾦', '長': '⾧', '門': '⾨', '雨': '⾬',
+      '青': '⾭', '非': '⾮', '面': '⾯', '革': '⾰', '音': '⾳', '頁': '⾴',
+      '風': '⾵', '飛': '⾶', '食': '⾷', '首': '⾸', '香': '⾹', '馬': '⾺',
+      '骨': '⾻', '高': '⾼', '鬼': '⿁', '魚': '⿂', '鳥': '⿃', '鹿': '⿅',
+      '麥': '⿆', '麻': '⿇', '黃': '⿈', '黑': '⿊', '齊': '⿑', '齒': '⿒',
+      '龍': '⿓', '龜': '⿔',
+      // Simplified Chinese Radicals
+      '民': '⺠', '母': '⺟', '见': '⻅', '贝': '⻉', '车': '⻋', '长': '⻑',
+      '门': '⻔', '韦': '⻙', '风': '⻛', '飞': '⻜', '页': '⻚', '马': '⻢',
+      '鱼': '⻥', '鸟': '⻦', '麦': '⻨', '黄': '⻩', '齐': '⻬', '齿': '⻮',
+      '龙': '⻰', '龟': '⻳',
+      // Japanese Kana lookalikes (Halfwidth Katakana)
+      'ア': 'ｱ', 'イ': 'ｲ', 'ウ': 'ｳ', 'エ': 'ｴ', 'オ': 'ｵ',
+      'カ': 'ｶ', 'キ': 'ｷ', 'ク': 'ｸ', 'ケ': 'ｹ', 'コ': 'ｺ',
+      'サ': 'ｻ', 'シ': 'ｼ', 'ス': 'ｽ', 'セ': 'ｾ', 'ソ': 'ｿ',
+      'タ': 'ﾀ', 'チ': 'ﾁ', 'ツ': 'ﾂ', 'テ': 'ﾃ', 'ト': 'ﾄ',
+      'ナ': 'ﾅ', 'ニ': 'ﾆ', 'ヌ': 'ﾇ', 'ネ': 'ﾈ', 'ノ': 'ﾉ',
+      'ハ': 'ﾊ', 'ヒ': 'ﾋ', 'フ': 'ﾌ', 'ヘ': 'ﾍ', 'ホ': 'ﾎ',
+      'マ': 'ﾏ', 'ミ': 'ﾐ', 'ム': 'ﾑ', 'メ': 'ﾒ', 'モ': 'ﾓ',
+      'ヤ': 'ﾔ', 'ユ': 'ﾕ', 'ヨ': 'ﾖ',
+      'ラ': 'ﾗ', 'リ': 'ﾘ', 'ル': 'ﾙ', 'レ': 'ﾚ', 'ロ': 'ﾛ',
+      'ワ': 'ﾜ', 'ヲ': 'ｦ', 'ン': 'ﾝ'
+    };
+
     function applyHomoglyphs(text) {
-      const map = { A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', I: 'І', J: 'Ј', K: 'К', M: 'М', N: 'Ν', O: 'О', P: 'Р', S: 'Ѕ', T: 'Т', X: 'Х', Y: 'Ү', Z: 'Ζ', a: 'а', c: 'с', e: 'е', i: 'і', j: 'ј', o: 'о', p: 'р', s: 'ѕ', x: 'х', y: 'у' };
-      return text.replace(/[A-Za-z]/g, (ch) => map[ch] ?? ch);
+      return Array.from(text).map((ch) => {
+        if (HOMOGLYPH_MAP[ch]) return HOMOGLYPH_MAP[ch];
+        const code = ch.charCodeAt(0);
+        // Korean Hangul -> NFD Conjoining Jamo (visually identical, different Unicode)
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          return ch.normalize('NFD');
+        }
+        return ch;
+      }).join('');
     }
 
     function applyReverseWordEnd(text, mode) {
