@@ -81,9 +81,9 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Noto Sans Javanese", "Noto Sans CJK KR", "Noto Sans CJK JP", "Noto Sans CJK SC", sans-serif;
       font-size: 16px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
     textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -189,7 +189,7 @@
   <div class="container">
     <header>
       <h1>Writer's Text Encoder</h1>
-      <p class="subtitle">Combine multiple encoding layers to protect or stylize your writing.</p>
+      <p class="subtitle">Multi-script safe · Auto-saves your text and settings locally.</p>
     </header>
 
     <section class="panel">
@@ -203,7 +203,7 @@
       </div>
       <textarea id="inputText" placeholder="Type or paste your writing here..."></textarea>
       <div class="meta-row">
-        <span id="inputStats">0 chars · 0 words</span>
+        <span id="inputStats">0 characters · 0 words</span>
         <span id="statusMsg" class="status"></span>
       </div>
     </section>
@@ -221,20 +221,20 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optReverseText" />
-            <span>Reverse the text<span class="option-desc">Reverses the entire string end-to-end.</span></span>
+            <span>Reverse the text<span class="option-desc">Reverses whole characters/syllables safely.</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optReverseWordEnd" />
-            <span>Reverse final strings of each word<span class="option-desc">Reverses the ending characters of each word.</span></span>
+            <span>Reverse final strings of each word<span class="option-desc">Reverses the ending characters per word.</span></span>
           </label>
           <div class="sub-config">
             <label for="reverseWordMode">Mode:</label>
             <select id="reverseWordMode">
-              <option value="half">Last half of each word (hello → heoll)</option>
-              <option value="full">Entire word (hello → olleh)</option>
+              <option value="half">Last half of each word</option>
+              <option value="full">Entire word</option>
             </select>
           </div>
         </div>
@@ -242,14 +242,14 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optDeform" />
-            <span>Linguistic deformation<span class="option-desc">Deforms words while keeping them readable.</span></span>
+            <span>Linguistic deformation<span class="option-desc">Deforms words (best for 4+ char words).</span></span>
           </label>
           <div class="sub-config">
             <label for="deformMode">Style:</label>
             <select id="deformMode">
-              <option value="scramble">Inner-letter scramble (Typoglycemia)</option>
-              <option value="diacritics">Combining diacritics (subtle accents)</option>
-              <option value="vowels">Drop inner vowels</option>
+              <option value="scramble">Inner-character scramble</option>
+              <option value="diacritics">Combining diacritics (Latin/CJK/Korean)</option>
+              <option value="vowels">Drop inner vowels (Latin only)</option>
             </select>
           </div>
         </div>
@@ -257,28 +257,28 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optRot13" />
-            <span>Convert to ROT13<span class="option-desc">Shifts A–Z letters by 13 places.</span></span>
+            <span>Convert to ROT13<span class="option-desc">Shifts English A–Z letters by 13 places.</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optLeet" />
-            <span>Leetspeak the text<span class="option-desc">Replaces letters with 1337 numbers (e→3, a→4).</span></span>
+            <span>Leetspeak the text<span class="option-desc">English A–Z → 1337 numbers (e→3, a→4).</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optHomoglyphs" />
-            <span>Homoglyphs (Cyrillic/Greek)<span class="option-desc">Swaps Latin letters with visual lookalikes.</span></span>
+            <span>Homoglyphs (Cyrillic/Greek)<span class="option-desc">English A–Z → visual lookalikes.</span></span>
           </label>
         </div>
 
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optZeroWidth" />
-            <span>Zero-width Unicode after each letter<span class="option-desc">Injects invisible characters between letters.</span></span>
+            <span>Zero-width Unicode after each letter<span class="option-desc">Inserts invisible chars after each syllable/letter.</span></span>
           </label>
           <div class="sub-config">
             <span>Select variants (randomly picked if multiple):</span>
@@ -296,7 +296,7 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optSymbols" />
-            <span>Random symbols after each letter<span class="option-desc">Inserts a random symbol after every letter.</span></span>
+            <span>Random symbols after each letter<span class="option-desc">Inserts a random symbol after each syllable/letter.</span></span>
           </label>
           <div class="sub-config">
             <label for="symbolPool">Symbol pool:</label>
@@ -307,7 +307,7 @@
         <div class="option-card">
           <label class="option-label">
             <input type="checkbox" id="optBase64" />
-            <span>Convert to Base64<span class="option-desc">UTF-8 safe Base64 encoding (applied last).</span></span>
+            <span>Convert to Base64<span class="option-desc">UTF-8 safe Base64 encoding (all languages).</span></span>
           </label>
         </div>
       </div>
@@ -323,12 +323,14 @@
       </div>
       <textarea id="outputText" readonly placeholder="Your encoded text will appear here..."></textarea>
       <div class="meta-row">
-        <span id="outputStats">0 chars</span>
+        <span id="outputStats">0 characters</span>
       </div>
     </section>
   </div>
 
   <script>
+    const STORAGE_KEY = 'writers_text_encoder_state_v1';
+
     const inputEl = document.getElementById('inputText');
     const outputEl = document.getElementById('outputText');
     const statusEl = document.getElementById('statusMsg');
@@ -351,6 +353,113 @@
     const deformModeEl = document.getElementById('deformMode');
     const symbolPoolEl = document.getElementById('symbolPool');
 
+    // --- Auto-Save & Restore (survives mobile tab reloads) ---
+    function saveState() {
+      try {
+        const state = {
+          input: inputEl.value,
+          checks: {
+            reverseText: checkboxes.reverseText.checked,
+            reverseWordEnd: checkboxes.reverseWordEnd.checked,
+            deform: checkboxes.deform.checked,
+            rot13: checkboxes.rot13.checked,
+            leet: checkboxes.leet.checked,
+            homoglyphs: checkboxes.homoglyphs.checked,
+            zeroWidth: checkboxes.zeroWidth.checked,
+            symbols: checkboxes.symbols.checked,
+            base64: checkboxes.base64.checked,
+          },
+          reverseWordMode: reverseWordModeEl.value,
+          deformMode: deformModeEl.value,
+          symbolPool: symbolPoolEl.value,
+          zwVars: Array.from(document.querySelectorAll('.zw-var')).map((el) => el.checked),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore storage errors in private/restricted browsing modes
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const state = JSON.parse(raw);
+        if (typeof state.input === 'string') inputEl.value = state.input;
+        if (state.checks) {
+          for (const [key, cb] of Object.entries(checkboxes)) {
+            if (typeof state.checks[key] === 'boolean') cb.checked = state.checks[key];
+          }
+        }
+        if (state.reverseWordMode) reverseWordModeEl.value = state.reverseWordMode;
+        if (state.deformMode) deformModeEl.value = state.deformMode;
+        if (typeof state.symbolPool === 'string') symbolPoolEl.value = state.symbolPool;
+        if (Array.isArray(state.zwVars)) {
+          const zwEls = document.querySelectorAll('.zw-var');
+          state.zwVars.forEach((checked, idx) => {
+            if (zwEls[idx] && typeof checked === 'boolean') zwEls[idx].checked = checked;
+          });
+        }
+      } catch {
+        // Ignore corrupted storage
+      }
+    }
+
+    // --- Multi-script Grapheme & Word Segmentation ---
+    const graphemeSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+      ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+      : null;
+
+    const wordSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+      ? new Intl.Segmenter(undefined, { granularity: 'word' })
+      : null;
+
+    const VIRAMA_END_RE = /[\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D4D\u0DCA\u1039\u17D2\u1A60\u1B44\uA9C0\uAAF6\u200D]$/;
+
+    function splitGraphemes(text) {
+      if (!text) return [];
+      const raw = graphemeSegmenter
+        ? Array.from(graphemeSegmenter.segment(text), (s) => s.segment)
+        : (text.match(/\P{M}\p{M}*|./gsu) || []);
+
+      const merged = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (merged.length > 0 && VIRAMA_END_RE.test(merged[merged.length - 1])) {
+          merged[merged.length - 1] += raw[i];
+        } else {
+          merged.push(raw[i]);
+        }
+      }
+      return merged;
+    }
+
+    function transformWords(text, fn) {
+      if (wordSegmenter) {
+        let out = '';
+        for (const seg of wordSegmenter.segment(text)) {
+          if (seg.isWordLike && /\p{L}/u.test(seg.segment)) {
+            out += fn(seg.segment);
+          } else {
+            out += seg.segment;
+          }
+        }
+        return out;
+      }
+      return text.replace(/[\p{L}\p{M}]+/gu, fn);
+    }
+
+    function countWords(text) {
+      if (!text.trim()) return 0;
+      if (wordSegmenter) {
+        let count = 0;
+        for (const seg of wordSegmenter.segment(text)) {
+          if (seg.isWordLike) count++;
+        }
+        return count;
+      }
+      return text.trim().split(/\s+/).length;
+    }
+
     function showStatus(msg, isError = false) {
       statusEl.textContent = msg;
       statusEl.classList.toggle('error', isError);
@@ -358,13 +467,16 @@
       showStatus._timer = setTimeout(() => { statusEl.textContent = ''; }, 2800);
     }
 
+    // --- Transformations ---
+
     function applyDeform(text, mode) {
       if (mode === 'scramble') {
-        return text.replace(/\p{L}{4,}/gu, (word) => {
-          const chars = Array.from(word);
-          const first = chars[0];
-          const last = chars[chars.length - 1];
-          const middle = chars.slice(1, -1);
+        return transformWords(text, (word) => {
+          const graphemes = splitGraphemes(word);
+          if (graphemes.length < 4) return word;
+          const first = graphemes[0];
+          const last = graphemes[graphemes.length - 1];
+          const middle = graphemes.slice(1, -1);
           for (let i = middle.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [middle[i], middle[j]] = [middle[j], middle[i]];
@@ -374,12 +486,23 @@
       }
       if (mode === 'diacritics') {
         const marks = ['\u0300', '\u0301', '\u0302', '\u0303', '\u0304', '\u0307', '\u0308', '\u0323'];
-        return text.replace(/\p{L}/gu, (ch) => ch + marks[Math.floor(Math.random() * marks.length)]);
+        return splitGraphemes(text)
+          .map((g) => {
+            if (/[A-Za-z\uAC00-\uD7AF\u4E00-\u9FFF\u3040-\u30FF]/.test(g)) {
+              return g + marks[Math.floor(Math.random() * marks.length)];
+            }
+            return g;
+          })
+          .join('');
       }
       if (mode === 'vowels') {
-        return text.replace(/\p{L}{3,}/gu, (word) => {
-          const chars = Array.from(word);
-          return chars.map((ch, idx) => (idx === 0 || idx === chars.length - 1 || !/[aeiouAEIOU]/.test(ch) ? ch : '')).join('');
+        return transformWords(text, (word) => {
+          if (!/[A-Za-z]/.test(word)) return word;
+          const graphemes = splitGraphemes(word);
+          if (graphemes.length < 3) return word;
+          return graphemes
+            .map((g, idx) => (idx === 0 || idx === graphemes.length - 1 || !/^[aeiouAEIOU]$/.test(g) ? g : ''))
+            .join('');
         });
       }
       return text;
@@ -394,36 +517,42 @@
 
     function applyLeet(text) {
       const map = { a: '4', A: '4', e: '3', E: '3', i: '1', I: '1', o: '0', O: '0', s: '5', S: '5', t: '7', T: '7', b: '8', B: '8', g: '9', G: '9', z: '2', Z: '2' };
-      return Array.from(text).map((ch) => map[ch] ?? ch).join('');
+      return text.replace(/[A-Za-z]/g, (ch) => map[ch] ?? ch);
     }
 
     function applyHomoglyphs(text) {
       const map = { A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', I: 'І', J: 'Ј', K: 'К', M: 'М', N: 'Ν', O: 'О', P: 'Р', S: 'Ѕ', T: 'Т', X: 'Х', Y: 'Ү', Z: 'Ζ', a: 'а', c: 'с', e: 'е', i: 'і', j: 'ј', o: 'о', p: 'р', s: 'ѕ', x: 'х', y: 'у' };
-      return Array.from(text).map((ch) => map[ch] ?? ch).join('');
+      return text.replace(/[A-Za-z]/g, (ch) => map[ch] ?? ch);
     }
 
     function applyReverseWordEnd(text, mode) {
-      return text.replace(/\p{L}+/gu, (word) => {
-        const chars = Array.from(word);
-        if (chars.length <= 1) return word;
-        if (mode === 'full') return chars.reverse().join('');
-        const splitAt = Math.ceil(chars.length / 2);
-        return chars.slice(0, splitAt).join('') + chars.slice(splitAt).reverse().join('');
+      return transformWords(text, (word) => {
+        const graphemes = splitGraphemes(word);
+        if (graphemes.length <= 1) return word;
+        if (mode === 'full') return graphemes.reverse().join('');
+        const splitAt = Math.ceil(graphemes.length / 2);
+        return graphemes.slice(0, splitAt).join('') + graphemes.slice(splitAt).reverse().join('');
       });
     }
 
-    function applyReverseText(text) { return Array.from(text).reverse().join(''); }
+    function applyReverseText(text) {
+      return splitGraphemes(text).reverse().join('');
+    }
 
     function applyZeroWidth(text) {
       const selected = Array.from(document.querySelectorAll('.zw-var:checked')).map((el) => el.value);
       const pool = selected.length > 0 ? selected : ['\u200B'];
-      return text.replace(/\p{L}/gu, (ch) => ch + pool[Math.floor(Math.random() * pool.length)]);
+      return splitGraphemes(text)
+        .map((g) => (/\p{L}/u.test(g) ? g + pool[Math.floor(Math.random() * pool.length)] : g))
+        .join('');
     }
 
     function applyRandomSymbols(text) {
-      const pool = Array.from(symbolPoolEl.value.replace(/\s+/g, ''));
+      const pool = splitGraphemes(symbolPoolEl.value.replace(/\s+/g, ''));
       if (pool.length === 0) return text;
-      return text.replace(/\p{L}/gu, (ch) => ch + pool[Math.floor(Math.random() * pool.length)]);
+      return splitGraphemes(text)
+        .map((g) => (/\p{L}/u.test(g) ? g + pool[Math.floor(Math.random() * pool.length)] : g))
+        .join('');
     }
 
     function toBase64Utf8(text) {
@@ -441,9 +570,10 @@
 
     function encodeText() {
       updateCardsUI();
+      saveState();
+
       const raw = inputEl.value;
-      const wordCount = raw.trim() ? raw.trim().split(/\s+/).length : 0;
-      inputStatsEl.textContent = `${Array.from(raw).length} chars · ${wordCount} words`;
+      inputStatsEl.textContent = `${splitGraphemes(raw).length} visible chars · ${countWords(raw)} words`;
 
       let result = raw;
       if (result.length > 0) {
@@ -459,7 +589,7 @@
       }
 
       outputEl.value = result;
-      outputStatsEl.textContent = `${result.length} UTF-16 units · ${Array.from(result).length} code points`;
+      outputStatsEl.textContent = `${splitGraphemes(result).length} visible chars (${result.length} total code units)`;
     }
 
     inputEl.addEventListener('input', encodeText);
@@ -468,6 +598,11 @@
     deformModeEl.addEventListener('change', encodeText);
     symbolPoolEl.addEventListener('input', encodeText);
     document.querySelectorAll('.zw-var').forEach((el) => el.addEventListener('change', encodeText));
+
+    window.addEventListener('pagehide', saveState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveState();
+    });
 
     document.getElementById('pasteBtn').addEventListener('click', async () => {
       try {
@@ -525,6 +660,7 @@
       showStatus('Options reset.');
     });
 
+    loadState();
     encodeText();
   </script>
 </body>
